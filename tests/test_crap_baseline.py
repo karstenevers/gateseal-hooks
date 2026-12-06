@@ -1,4 +1,5 @@
 import subprocess
+from pathlib import Path
 
 import pytest
 from test_crap_python import branchy, project
@@ -88,6 +89,16 @@ def test_offender_up_to_its_entry_passes(root, capsys):
     code, out, _ = run(capsys)
     assert code == 0
     assert out == ["2 functions scored, 0 over the limit of 10, 1 on the baseline"]
+
+
+def test_entry_names_a_file_in_a_folder_with_a_slash_on_every_system(root, capsys):
+    """coverage.py names the file as the system does, with a backslash on Windows."""
+    (root / "pkg").mkdir()
+    project(root, {str(Path("pkg", "m.py")): branchy("over", 11)})
+    baseline(root, {"pkg/m.py": {"over": 11.0}})
+    code, out, _ = run(capsys)
+    assert code == 0
+    assert out == ["1 functions scored, 0 over the limit of 10, 1 on the baseline"]
 
 
 def test_offender_past_its_entry_fails(root, capsys):
