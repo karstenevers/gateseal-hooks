@@ -231,7 +231,9 @@ def read_report(path: str, only: Collection[str] = ()) -> list[Score]:
         score
         for file, entry in files.items()
         if not wanted or Path(file) in wanted
-        for score in file_scores(file, as_object(entry, path, file), path)
+        for score in file_scores(
+            Path(file).as_posix(), as_object(entry, path, file), path
+        )
     ]
 
 
