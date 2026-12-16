@@ -352,6 +352,7 @@ def test_complexity(root, source, expected):
 FIXTURE = {
     "pkg/used.py": """
         import functools
+        from typing import overload
 
 
         def logged(function):
@@ -441,6 +442,20 @@ FIXTURE = {
             @spare.setter
             def spare(self, value):
                 self._size = value
+
+
+        @overload
+        def pick(value: int) -> int: ...
+
+
+        @overload
+        def pick(value: str) -> str: ...
+
+
+        def pick(value):
+            if value:
+                return value
+            return None
         """,
     "pkg/unused.py": """
         def lonely(x):
@@ -454,7 +469,7 @@ FIXTURE = {
                         item -= 1
         """,
     "drive.py": """
-        from pkg.used import Box, Shape, build, guard, outer
+        from pkg.used import Box, Shape, build, guard, outer, pick
 
         for kind in ("triangle", "square", "circle"):
             Shape(kind).sides()
@@ -468,6 +483,7 @@ FIXTURE = {
         assert box.spare == 2
         assert guard(False, 0) == 0
         assert build(True).mode == "on"
+        assert pick(1) == 1
         """,
 }
 
@@ -524,6 +540,10 @@ def test_real_report_scores_every_function(measured, monkeypatch):
         # The body of Local runs in build: 5 of 6 lines and 1 of 2 branches.
         ("pkg/used.py", "build"): (2.06, 2, 0.75),
         ("pkg/used.py", "build.Local.get"): (2.0, 1, 0.0),
+        # Overload stubs run no statement. The implementation shares their name.
+        ("pkg/used.py", "pick"): (1.0, 1, 1.0),
+        ("pkg/used.py", "pick#2"): (1.0, 1, 1.0),
+        ("pkg/used.py", "pick#3"): (2.26, 2, 0.6),
         ("pkg/unused.py", "lonely"): (6.0, 2, 0.0),
         ("pkg/unused.py", "Ghost.haunt"): (12.0, 3, 0.0),
     }
@@ -537,7 +557,7 @@ def test_real_report_fails_on_untested_functions(measured, monkeypatch, capsys):
         ("pkg/unused.py", "Ghost.haunt", "12.00", "3", "0.0%"),
         ("pkg/used.py", "idle", "12.00", "3", "0.0%"),
     ]
-    assert summary == "18 functions scored, 2 over the limit of 10"
+    assert summary == "21 functions scored, 2 over the limit of 10"
 
 
 def test_defaults_read_coverage_json_with_a_limit_of_10(root, capsys):

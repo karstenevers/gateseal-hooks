@@ -155,59 +155,66 @@ def coverage(
     )
 
 
-def file_scores(
-    file: str, entry: dict[str, object], report_path: str
-) -> Iterator[Score]:
-    functions = as_object(entry.get("functions"), report_path, f"{file} functions")
-    named = parse_source(str(Path.cwd() / file))
-    for name, value in functions.items():
-        if name == "":
+def regions_by_def(
+    file: str,
+    functions: dict[str, object],
+    named: dict[str, list[Definition]],
+    report_path: str,
+) -> dict[tuple[str, int], dict[str, object]]:
+    """Return each region of the report under the name and line of its def.
+
+    coverage.py reports one region for each name. Since 7.17.3 it also reports
+    a region for each other def of that name, named name@line.
+    """
+    regions: dict[tuple[str, int], dict[str, object]] = {}
+    for key, value in functions.items():
+        if key == "":
             continue
-        where = f"{file} function {name}"
+        where = f"{file} function {key}"
         region = as_object(value, report_path, where)
         if "start_line" not in region:
             raise InputError(
                 report_path, "has no start_line; make it with coverage.py 7.13.1+"
             )
         line = as_count(region.get("start_line"), report_path, f"{where} start_line")
-        found = named.pop(name, [])
-        if line not in {node.lineno for node in found}:
+        name, at, suffix = key.rpartition("@")
+        if not (at and suffix == str(line)):
+            name = key
+        if line not in {node.lineno for node in named.get(name, [])}:
             raise InputError(
                 report_path, f"{where} starts on line {line}, not a def of that name"
             )
-        yield from name_scores(file, name, found, line, entry, region, report_path)
-    if named:
-        name, found = min(named.items(), key=lambda item: item[1][0].lineno)
-        raise InputError(
-            report_path, f"{file} line {found[0].lineno} defines {name} with no region"
-        )
+        regions[name, line] = region
+    return regions
 
 
-def name_scores(
-    file: str,
-    name: str,
-    found: list[Definition],
-    line: int,
-    entry: dict[str, object],
-    region: dict[str, object],
-    report_path: str,
+def file_scores(
+    file: str, entry: dict[str, object], report_path: str
 ) -> Iterator[Score]:
-    """Score the defs that share name; later ones are named name#2, name#3.
+    """Score each def in file; later defs of a shared name are name#2, name#3.
 
-    coverage.py reports one region per name, for the def that starts on line.
-    Another def of that name, such as a property's getter beside its setter,
-    is measured the same way from the file's lines.
+    A def without a region of its own, such as a property's setter before
+    coverage.py 7.17.3, is measured from the file's lines.
     """
-    shares = [
-        coverage(region, None, report_path, f"{file} function {name}")
-        if node.lineno == line
-        else coverage(entry, own_lines(node), report_path, file)
-        for node in found
-    ]
-    for index, (node, measured) in enumerate(zip(found, shares, strict=True), 1):
-        count = complexity(node)
-        key = name if index == 1 else f"{name}#{index}"
-        yield Score(file, key, crap(count, measured), count, measured)
+    functions = as_object(entry.get("functions"), report_path, f"{file} functions")
+    named = parse_source(str(Path.cwd() / file))
+    regions = regions_by_def(file, functions, named, report_path)
+    for name, found in named.items():
+        if not any((name, node.lineno) in regions for node in found):
+            raise InputError(
+                report_path,
+                f"{file} line {found[0].lineno} defines {name} with no region",
+            )
+        for index, node in enumerate(found, 1):
+            region = regions.get((name, node.lineno))
+            measured = (
+                coverage(entry, own_lines(node), report_path, file)
+                if region is None
+                else coverage(region, None, report_path, f"{file} function {name}")
+            )
+            count = complexity(node)
+            key = name if index == 1 else f"{name}#{index}"
+            yield Score(file, key, crap(count, measured), count, measured)
 
 
 def read_report(path: str, only: Collection[str] = ()) -> list[Score]:
