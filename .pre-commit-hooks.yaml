@@ -23,7 +23,7 @@
   entry: crap-score-typescript
   args: [--]
   language: python
-  additional_dependencies: [tree-sitter==0.26.1, tree-sitter-javascript==0.25.0, tree-sitter-typescript==0.23.2]
+  additional_dependencies: [tree-sitter==0.27.0, tree-sitter-javascript==0.25.0, tree-sitter-typescript==0.23.2]
   types: [text]
   # identify gives .mts and .cts no type tag.
   files: \.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$
