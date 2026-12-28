@@ -171,7 +171,7 @@ def file_scores(
                 report_path, "has no start_line; make it with coverage.py 7.13.1+"
             )
         line = as_count(region.get("start_line"), report_path, f"{where} start_line")
-        # coverage.py 7.18.0+ reports a later def of a name as name@line.
+        # coverage.py 7.17.3+ reports a later def of a name as name@line.
         name = key.partition("@")[0]
         if line not in {node.lineno for node in named.get(name, [])}:
             raise InputError(
@@ -198,7 +198,7 @@ def name_scores(
     """Score the defs that share name; later ones are named name#2, name#3.
 
     regions holds coverage.py's region of each def, by its first line. Before
-    7.18.0, coverage.py reports only one region per name. Another def of that
+    7.17.3, coverage.py reports only one region per name. Another def of that
     name, such as a property's getter beside its setter, is measured the same
     way from the file's lines.
     """
